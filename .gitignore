@@ -18,3 +18,11 @@ infra/*.tfstate*
 infra/backend.hcl
 infra/terraform.tfvars
 infra/tfplan
+
+
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+backend.hcl
+crash.log

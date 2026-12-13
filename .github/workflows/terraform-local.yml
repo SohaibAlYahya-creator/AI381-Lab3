@@ -1,0 +1,77 @@
+name: terraform-local
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra-local/**"
+      - ".github/workflows/terraform-local.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra-local/**"
+      - ".github/workflows/terraform-local.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: infra-local
+
+    env:
+      TF_VAR_owner: SohaibAlYahya-creator
+      TF_VAR_prefix: ai381-sohaib
+      TF_VAR_image: ghcr.io/sohaibalyahya-creator/ai381-lab3
+      TF_VAR_image_tag: "6c4581f"
+      TF_VAR_host_port: "8001"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform Format
+        run: terraform fmt -check
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Security Scan with Trivy
+        run: |
+          docker run --rm \
+            -v "$PWD:/scan:ro" \
+            aquasec/trivy:0.58.2 config \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            --skip-dirs /scan/.terraform \
+            /scan
+
+      - name: Terraform Plan
+        run: |
+          terraform plan -input=false -no-color > plan.txt
+          cat plan.txt
+
+      - name: Post Plan to Pull Request
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          echo '## Terraform Plan' > comment.md
+          echo '```terraform' >> comment.md
+          cat plan.txt >> comment.md
+          echo '```' >> comment.md
+          gh pr comment "$PR_NUMBER" --body-file comment.md
