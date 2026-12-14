@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: churn-api
-          image: churn-api:6c4581f
+          image: ghcr.io/sohaibalyahya-creator/ai381-lab3:330003a
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
