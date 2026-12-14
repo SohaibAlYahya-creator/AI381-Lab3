@@ -7,7 +7,7 @@ on:
   pull_request:          # every pull request: `test` is the required check that protects main
     branches: [main]
   push:                  # build and publish only when the service itself changes
-    branches: [main]
+    branches: [main, lab5-kubernetes]
     paths:
       - "src/**"
       - "tests/**"
@@ -79,3 +79,27 @@ jobs:
             echo "| Digest | \`$DIGEST\` |"
             echo "| Model | \`$(cat health.json)\` |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  update-manifest:
+    name: Update Kubernetes image tag
+    needs: build
+    if: github.ref == 'refs/heads/lab5-kubernetes'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: lab5-kubernetes
+
+      - name: Update deployment image
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::7}"
+          sed -i "s|^\([[:space:]]*image: \).*|\1$IMAGE|" deploy/deployment.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/deployment.yaml
+          git diff --cached --quiet && exit 0
+          git commit -m "GitOps: update image to ${GITHUB_SHA::7}"
+          git push origin HEAD:lab5-kubernetes
