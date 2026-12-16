@@ -1,0 +1,24 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: churn-api-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: churn-api.slo
+      rules:
+        - alert: ChurnAPILatencySLOViolation
+          expr: |
+            (
+              sum(rate(http_request_duration_seconds_bucket{service="churn-api",path="/predict",le="0.25"}[5m]))
+              /
+              sum(rate(http_request_duration_seconds_count{service="churn-api",path="/predict"}[5m]))
+            ) < 0.95
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: Churn API latency SLO violated
+            description: Fewer than 95 percent of prediction requests completed within 250 milliseconds.
